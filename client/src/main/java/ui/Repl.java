@@ -170,7 +170,13 @@ public class Repl {
             System.out.println("Usage: join <ID> <WHITE|BLACK>");
             return;
         }
-        int gameID = Integer.parseInt(tokens[1]);
+        int gameID;
+        try{
+            gameID = Integer.parseInt(tokens[1]);
+        } catch (NumberFormatException e){
+            System.out.println("Game ID must be a valid number.");
+            return;
+        }
         String color = tokens[2].toUpperCase();
         facade.joinGame(color, gameID, authToken);
         System.out.println("Successfully joined game " + gameID + " as " + color);

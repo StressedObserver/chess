@@ -126,7 +126,10 @@ public class Repl {
     }
 
     private void handleLogout() throws Exception{
-        //Implement this
+        if(!isLoggedIn || authToken == null || authToken.isBlank()){
+            System.out.println("You are not currently logged in.");
+            return;
+        }
         facade.logout(authToken);
         System.out.println("Logged out successfully (" + currentUser + ").");
         //Resetting global variables back to their default state.
@@ -136,9 +139,8 @@ public class Repl {
     }
 
     private void handleCreateGame(String[] tokens) throws Exception{
-        //Implement this
         if(tokens.length < 2){
-            System.out.println("Usage create <gameName>");
+            System.out.println("Usage: create <gameName>");
             return;
         }
         String gameName = String.join(" ", Arrays.copyOfRange(tokens, 1, tokens.length));
@@ -147,7 +149,6 @@ public class Repl {
     }
 
     private void handleListGames() throws Exception{
-        //Implement this
         var games = facade.listGames(authToken);
         if(games.isEmpty()){
             System.out.println("No active games found.");

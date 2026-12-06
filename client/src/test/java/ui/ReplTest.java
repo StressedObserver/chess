@@ -100,7 +100,7 @@ public class ReplTest {
                     " password123 test@email.com");
             method.invoke(repl, "create NewMatch");
             method.invoke(repl, "list");
-            method.invoke(repl, "join 1 WHITE");
+            method.invoke(repl, "join 2 WHITE");
             //may need to debug this to ensure right ID is found and sent.
             method.invoke(repl, "logout");
         });

@@ -24,6 +24,11 @@ public class Repl {
         //facade.clear();
     }
 
+    void clearServerData() throws Exception{
+        facade.clear();
+        cachedGames.clear();
+    }
+
     public void run() throws Exception{
         System.out.println("♕ Welcome to Chess Client ♕");
         System.out.println("Type 'help' to get started");
@@ -55,7 +60,6 @@ public class Repl {
         if(line == null || line.isBlank()){
             return;
         }
-        //Will have to implement this tomorrow.
         String[] tokens = line.split("\\s+");
         String cmd = tokens[0].toLowerCase();
         if(cmd.equalsIgnoreCase("quit")){

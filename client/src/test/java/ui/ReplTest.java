@@ -1,9 +1,9 @@
 package ui;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.BeforeAll;
+import model.GameData;
+import org.junit.jupiter.api.*;
 import server.Server;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -94,6 +94,7 @@ public class ReplTest {
         assertDoesNotThrow(() -> {
             var method = Repl.class.getDeclaredMethod("processCommand", String.class);
             method.setAccessible(true);
+            repl.clearServerData();
             String uniqueUser = "User_" + System.currentTimeMillis();
             String uniqueGame = "Match_" + System.currentTimeMillis();
             method.invoke(repl, "register " +
@@ -101,7 +102,18 @@ public class ReplTest {
                     " password123 test@email.com");
             method.invoke(repl, "create " + uniqueGame);
             method.invoke(repl, "list");
-            method.invoke(repl, "join 1 BLACK");
+            var cachedField = Repl.class.getDeclaredField("cachedGames");
+            cachedField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            var games = (List<model.GameData>) cachedField.get(repl);
+            int gameIndex = -1;
+            for (int i = 0; i < games.size(); i++) {
+                if (uniqueGame.equals(games.get(i).gameName())) {
+                    gameIndex = i + 1;
+                    break;
+                }
+            }
+            method.invoke(repl, "join " + gameIndex +  " WHITE");
             //may need to debug this to ensure right ID is found and sent.
             method.invoke(repl, "logout");
         });
@@ -141,6 +153,92 @@ public class ReplTest {
             method.setAccessible(true);
             //Trying to create a game while it is logged out.
             method.invoke(repl, "create RogueGame");
+        });
+    }
+
+    @Test
+    void joinGameByCachedIndexPositive() throws Exception{
+        assertDoesNotThrow(() -> {
+            var processCommand = Repl.class.getDeclaredMethod("processCommand", String.class);
+            processCommand.setAccessible(true);
+
+            var cachedField = Repl.class.getDeclaredField("cachedGames");
+            cachedField.setAccessible(true);
+
+            String uniqueUser = "IndexUser_" + System.nanoTime();
+            String uniqueGame = "IndexGame_" + System.nanoTime();
+
+            processCommand.invoke(repl,"register " + uniqueUser + " password123 index@email.com");
+            processCommand.invoke(repl, "create " + uniqueGame);
+            processCommand.invoke(repl, "list");
+
+            @SuppressWarnings("unchecked")
+            var games = (List<model.GameData>) cachedField.get(repl);
+            int targetIndex = -1;
+            for(int i = 0; i < games.size(); i++){
+                if(uniqueGame.equals(games.get(i).gameName())){
+                    targetIndex = i + 1;
+                    break;
+                }
+            }
+            assertTrue(targetIndex >= 1,"Newly created game should be in cachedGames");
+
+            processCommand.invoke(repl, "join " + targetIndex + " WHITE");
+            processCommand.invoke(repl, "logout");
+        });
+    }
+
+    @Test
+    void joinGameOOBNegative() throws Exception{
+        assertDoesNotThrow(() -> {
+            var processCommand = Repl.class.getDeclaredMethod("processCommand", String.class);
+            processCommand.setAccessible(true);
+            String uniqueUser = "BoundsUser_" + System.nanoTime();
+            processCommand.invoke(repl, "register " + uniqueUser + " password123 bounds@email.com");
+            processCommand.invoke(repl, "join 999 WHITE");
+            processCommand.invoke(repl, "logout");
+        });
+
+    }
+
+    @Test
+    void logoutClearsCachedGamesPositive() throws Exception{
+        var processCmd = Repl.class.getDeclaredMethod("processCommand", String.class);
+        processCmd.setAccessible(true);
+
+        var cachedField = Repl.class.getDeclaredField("cachedGames");
+        cachedField.setAccessible(true);
+
+        String uniqueUser = "LogoutUser_" + System.nanoTime();
+        String uniqueGame = "LogoutGame_" + System.nanoTime();
+
+        processCmd.invoke(repl, "register " + uniqueUser + " password123 logout@email.com");
+        processCmd.invoke(repl, "create " + uniqueGame);
+        processCmd.invoke(repl, "list");
+
+        @SuppressWarnings("unchecked")
+        var beforeLogout = (java.util.List<model.GameData>) cachedField.get(repl);
+        org.junit.jupiter.api.Assertions.assertFalse(beforeLogout.isEmpty());
+
+        processCmd.invoke(repl, "logout");
+
+        @SuppressWarnings("unchecked")
+        var afterLogout = (java.util.List<model.GameData>) cachedField.get(repl);
+        org.junit.jupiter.api.Assertions.assertTrue(afterLogout.isEmpty());
+    }
+
+    @Test
+    void helpCommandsWorkPositive() throws Exception{
+        assertDoesNotThrow(() -> {
+            var processCmd = Repl.class.getDeclaredMethod("processCommand", String.class);
+            processCmd.setAccessible(true);
+
+            processCmd.invoke(repl, "help");
+
+            String uniqueUser = "HelpUser_" + System.nanoTime();
+            processCmd.invoke(repl, "register " + uniqueUser + " password123 help@email.com");
+            processCmd.invoke(repl, "help");
+            processCmd.invoke(repl, "logout");
         });
     }
 }

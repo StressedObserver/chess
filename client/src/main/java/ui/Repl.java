@@ -35,7 +35,7 @@ public class Repl {
 
         Scanner scanner = new Scanner(System.in);
         String line = "";
-        while(!line.equalsIgnoreCase("quit")){ //May change to just .equals if this is too broad.
+        while(scanner.hasNextLine() && !line.equalsIgnoreCase("quit")){ //May change to just .equals if this is too broad.
             printPrompt(); //Created an implementation for this. Create unit tests for it later.
             line = scanner.nextLine();
             try{
@@ -50,9 +50,9 @@ public class Repl {
 
     private void printPrompt(){
         if(isLoggedIn){
-            System.out.println("\n[" + currentUser + "] >>> ");
+            System.out.print("\n[" + currentUser + "] >>> ");
         } else{
-            System.out.println("\n[Logged Out] >>> ");
+            System.out.print("\n[Logged Out] >>> ");
         }
     }
 
@@ -86,7 +86,6 @@ public class Repl {
     }
 
     private void displayPreLoginHelp() throws Exception{
-        //Implement this
         System.out.println("Available commands:");
         System.out.println(" register <username> <password> <email> - Create an account");
         System.out.println(" login <username> <password> - Log into your account");
@@ -124,7 +123,7 @@ public class Repl {
         System.out.println("Available commands:");
         System.out.println(" create <gameName> - Create a new chess game");
         System.out.println(" list - List all of the active games");
-        System.out.println(" join <gameID> <WHITE|BLACK> - Join a game");
+        System.out.println(" join <gameNumber> <WHITE|BLACK> - Join a game");
         System.out.println(" logout - Log out of your account");
     }
 
@@ -148,8 +147,8 @@ public class Repl {
             return;
         }
         String gameName = String.join(" ", Arrays.copyOfRange(tokens, 1, tokens.length));
-        GameData gameData = facade.createGame(gameName, authToken);
-        System.out.println("Game created successfully with ID: " + gameData.gameID());
+        facade.createGame(gameName, authToken);
+        System.out.println("Created game '" + gameName + "'.");
     }
 
     private void handleListGames() throws Exception{
@@ -162,9 +161,17 @@ public class Repl {
         System.out.println("--- Active Games ---");
         for(int i = 0; i < cachedGames.size(); i++){
             GameData game = cachedGames.get(i);
+            String whiteUsername = game.whiteUsername();
+            String blackUsername = game.blackUsername();
+            if(game.whiteUsername() == null){
+                whiteUsername = "(open)";
+            }
+            if(game.blackUsername() == null){
+                blackUsername = "(open)";
+            }
             System.out.printf("%d. Name: '%s' | White: %s | Black: %s%n",
                     i + 1, game.gameName(),
-                    game.whiteUsername(), game.blackUsername()
+                    whiteUsername, blackUsername
             );
         }
     }
@@ -183,7 +190,7 @@ public class Repl {
             return;
         }
         if(cachedGames.isEmpty() || listIndex < 1 || listIndex > cachedGames.size()){
-            System.out.println("Invalid game number. Run 'list to see the available games.");
+            System.out.println("Invalid game number. Run 'list' to see the available games.");
             return;
         }
         int actualGameID = cachedGames.get(listIndex - 1).gameID();

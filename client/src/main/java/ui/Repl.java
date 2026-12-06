@@ -8,17 +8,16 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.Collection;
+import java.util.*;
 import java.net.*;
 import results.ListGamesResult;
-import java.util.Scanner;
 
 public class Repl {
     private final ServerFacade facade;
     private String authToken = null;
     private String currentUser = null;
     private boolean isLoggedIn = false;
+    private List<GameData> cachedGames = new ArrayList<>();
 
     public Repl(int port) throws Exception {
         facade = new ServerFacade(port);
@@ -106,7 +105,7 @@ public class Repl {
     private void handleLogin(String[] tokens) throws Exception{
         //Implement this
         if(tokens.length < 3){
-            System.out.println("Usage: register <username> <password>");
+            System.out.println("Usage: login <username> <password>");
             return;
         }
         AuthData authData = facade.login(tokens[1], tokens[2]);
@@ -136,6 +135,7 @@ public class Repl {
         authToken = null;
         currentUser = null;
         isLoggedIn = false;
+        cachedGames.clear();
     }
 
     private void handleCreateGame(String[] tokens) throws Exception{
@@ -149,19 +149,19 @@ public class Repl {
     }
 
     private void handleListGames() throws Exception{
-        var games = facade.listGames(authToken);
-        if(games.isEmpty()){
+        Collection<GameData> games = facade.listGames(authToken);
+        cachedGames = new ArrayList<>(games);
+        if(games.isEmpty() || cachedGames.isEmpty()){
             System.out.println("No active games found.");
             return;
         }
         System.out.println("--- Active Games ---");
-        int index = 1;
-        for(var game : games){
-            System.out.printf("%d. Name: '%s' | ID: %s | White: %s | Black: %s%n",
-                    index, game.gameName(), game.gameID(),
+        for(int i = 0; i < cachedGames.size(); i++){
+            GameData game = cachedGames.get(i);
+            System.out.printf("%d. Name: '%s' | White: %s | Black: %s%n",
+                    i + 1, game.gameName(),
                     game.whiteUsername(), game.blackUsername()
             );
-            index++;
         }
     }
 
@@ -171,16 +171,21 @@ public class Repl {
             System.out.println("Usage: join <ID> <WHITE|BLACK>");
             return;
         }
-        int gameID;
+        int listIndex;
         try{
-            gameID = Integer.parseInt(tokens[1]);
+            listIndex = Integer.parseInt(tokens[1]);
         } catch (NumberFormatException e){
             System.out.println("Game ID must be a valid number.");
             return;
         }
+        if(cachedGames.isEmpty() || listIndex < 1 || listIndex > cachedGames.size()){
+            System.out.println("Invalid game number. Run 'list to see the available games.");
+            return;
+        }
+        int actualGameID = cachedGames.get(listIndex - 1).gameID();
         String color = tokens[2].toUpperCase();
-        facade.joinGame(color, gameID, authToken);
-        System.out.println("Successfully joined game " + gameID + " as " + color);
+        facade.joinGame(color, actualGameID, authToken);
+        System.out.println("Successfully joined game " + listIndex + " as " + color);
     }
 
 }

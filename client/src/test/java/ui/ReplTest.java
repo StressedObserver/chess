@@ -95,12 +95,13 @@ public class ReplTest {
             var method = Repl.class.getDeclaredMethod("processCommand", String.class);
             method.setAccessible(true);
             String uniqueUser = "User_" + System.currentTimeMillis();
+            String uniqueGame = "Match_" + System.currentTimeMillis();
             method.invoke(repl, "register " +
                     uniqueUser +
                     " password123 test@email.com");
-            method.invoke(repl, "create NewMatch");
+            method.invoke(repl, "create " + uniqueGame);
             method.invoke(repl, "list");
-            method.invoke(repl, "join 2 WHITE");
+            method.invoke(repl, "join 1 BLACK");
             //may need to debug this to ensure right ID is found and sent.
             method.invoke(repl, "logout");
         });

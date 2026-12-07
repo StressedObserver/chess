@@ -8,7 +8,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.net.*;
-import java.util.List;
 
 public class ServerFacade {
     private final String serverUrl;
@@ -115,11 +114,8 @@ public class ServerFacade {
         GamesResponse result = sendRequest("GET", "/game",
                 null, authToken,
                 GamesResponse.class, "listGames");
-        if(result != null){
-            return result.games();
-        } else{
-            return List.of();
-        }
+        assert result != null;
+        return result.games();
     }
 
     public void joinGame(String playerColor, int gameID, String authToken) throws Exception{

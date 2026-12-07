@@ -10,6 +10,9 @@ public class ClientMain {
         String pieceUnicode = chessPieceToUnicode(pieceString);
         System.out.println("♕ 240 Chess Client: " + pieceUnicode);
         int port = 8080;
+        if(args.length > 0){
+            port = Integer.parseInt(args[0]);
+        }
         Repl terminalServer = new Repl(port);
         terminalServer.run();
     }

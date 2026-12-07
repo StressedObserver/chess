@@ -5,12 +5,11 @@ import model.AuthData;
 import model.GameData;
 
 import java.io.BufferedReader;
-import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.net.*;
-import results.ListGamesResult;
+
 public class ServerFacade {
     private final String serverUrl;
 
@@ -189,7 +188,7 @@ public class ServerFacade {
             while((responseLine = bufferedReader.readLine()) != null){
                 response.append(responseLine.trim());
             }
-            ListGamesResult result = new Gson().fromJson(response.toString(), ListGamesResult.class);
+            GamesResponse result = new Gson().fromJson(response.toString(),GamesResponse.class);
             return result.games();
         }
     }

@@ -3,11 +3,7 @@ package client;
 import org.junit.jupiter.api.*;
 import server.Server;
 import dataaccess.*;
-
 import model.AuthData;
-import chess.ChessGame;
-import client.ServerFacade;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 
@@ -41,7 +37,6 @@ public class ServerFacadeTests {
 
     @Test
     public void sampleRegister() throws Exception{
-        ServerFacade facade = new ServerFacade(8080);
         AuthData authData = facade.register("testUser", "password", "user@email.com");
         assertNotNull(authData.authToken());
     }

@@ -3,16 +3,62 @@ package client;
 import com.google.gson.Gson;
 import model.AuthData;
 import model.GameData;
-
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.net.*;
+import java.util.List;
 
 public class ServerFacade {
     private final String serverUrl;
+    private record GamesResponse(Collection<GameData> games) {}
 
+    private <T> T sendRequest(
+            String method,
+            String path,
+            String body,
+            String authToken,
+            Class<T> responseType,
+            String errorPrefix
+    ) throws Exception {
+        URL url = new URI(serverUrl + path).toURL();
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setRequestMethod(method);
+        connection.setRequestProperty("Accept", "application/json");
+
+        if (authToken != null) {
+            connection.setRequestProperty("authorization", authToken);
+        }
+
+        if (body != null) {
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            try (var outputStream = connection.getOutputStream()) {
+                byte[] input = body.getBytes(StandardCharsets.UTF_8);
+                outputStream.write(input, 0, input.length);
+            }
+        }
+
+        int responseCode = connection.getResponseCode();
+        if (responseCode / 100 != 2) {
+            throw new Exception(errorPrefix + " failed with status code: " + responseCode);
+        }
+
+        if (responseType == null || responseType == Void.class) {
+            return null;
+        }
+
+        try (var reader = new BufferedReader(
+                new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+            StringBuilder response = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                response.append(line.trim());
+            }
+            return new Gson().fromJson(response.toString(), responseType);
+        }
+    }
     public ServerFacade(int port){
         serverUrl = "http://localhost:" + port;
     }
@@ -23,202 +69,65 @@ public class ServerFacade {
          * Send POST request to /user with username, password, email
          * Return parsed AuthData object (contains username and authToken)
          */
-        URL myUrl = new URI(serverUrl + "/user").toURL();
-        HttpURLConnection connection = (HttpURLConnection) myUrl.openConnection();
-        connection.setRequestMethod("POST");
-        connection.setDoOutput(true); //this shows that we intend to use this connection for output.
-        connection.setRequestProperty("Content-Type", "application/json");
-
-        String requestBody = String.format(
+        String body = String.format(
                 "{\"username\":\"%s\",\"password\":\"%s\",\"email\":\"%s\"}",
                 testUser, password, mail
         );
-
-        try(var outputSteam = connection.getOutputStream()){
-            byte[] input = requestBody.getBytes(StandardCharsets.UTF_8);
-            outputSteam.write(input, 0, input.length);
-        }
-
-        int responseCode = connection.getResponseCode();
-
-        if(responseCode / 100 != 2){ //We didn't get a 200 response code
-            throw new Exception("Registration failed with status code: " + responseCode);
-        }
-
-        try(var bufferedReader = new BufferedReader(
-                new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))){
-            StringBuilder response = new StringBuilder();
-            String responseLine;
-            while((responseLine = bufferedReader.readLine()) != null){
-                response.append(responseLine.trim());
-            }
-            return new Gson().fromJson(response.toString(), AuthData.class);
-        }
+        return sendRequest("POST", "/user", body, null, AuthData.class, "Registration");
     }
 
     public void clear() throws Exception{
         //Should send a delete request to the database.
-        URL myUrl = new URI(serverUrl + "/db").toURL();
-        HttpURLConnection connection = (HttpURLConnection) myUrl.openConnection();
-        connection.setRequestMethod("DELETE");
-        connection.connect();
-
-        int responseCode = connection.getResponseCode();
-        if(responseCode / 100 != 2){ //We didn't get a 200 response code back.
-            throw new Exception("Clear failed with status code: " + responseCode);
-        }
+        sendRequest("DELETE", "/db", null, null, Void.class, "Clear");
     }
 
     public AuthData login(String username, String password) throws Exception{
-        URL myUrl = new URI(serverUrl + "/session").toURL();
-        HttpURLConnection connection = (HttpURLConnection) myUrl.openConnection();
-        connection.setRequestMethod("POST");
-        connection.setDoOutput(true); //this shows that we intend to use this connection for output.
-        connection.setRequestProperty("Content-Type", "application/json");
-
-        String requestBody = String.format(
-                "{\"username\":\"%s\",\"password\":\"%s\"}",
-                username, password
-        );
-
-        try(var outputSteam = connection.getOutputStream()){
-            byte[] input = requestBody.getBytes(StandardCharsets.UTF_8);
-            outputSteam.write(input, 0, input.length);
-        }
-
-        int responseCode = connection.getResponseCode();
-
-        if(responseCode / 100 != 2){ //We didn't get a 200 response code
-            throw new Exception("Login failed with status code: " + responseCode);
-        }
-
-        try(var bufferedReader = new BufferedReader(
-                new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))){
-            StringBuilder response = new StringBuilder();
-            String responseLine;
-            while((responseLine = bufferedReader.readLine()) != null){
-                response.append(responseLine.trim());
-            }
-            return new Gson().fromJson(response.toString(), AuthData.class);
-        }
-        /* TODO:
+        /*
         //Send POST request to /session with username and password
         //Return parsed AuthData object.
         */
+        String body = String.format(
+                "{\"username\":\"%s\",\"password\":\"%s\"}",
+                username, password
+        );
+        return sendRequest("POST", "/session", body, null, AuthData.class, "Login");
     }
 
     public void logout(String authToken) throws Exception{
-        URL myUrl = new URI(serverUrl + "/session").toURL();
-        HttpURLConnection connection = (HttpURLConnection) myUrl.openConnection();
-        connection.setRequestMethod("DELETE");
-        connection.setRequestProperty("Content-Type", "application/json");
-        connection.setRequestProperty("authorization", authToken);
-        connection.connect();
-
-        int responseCode = connection.getResponseCode();
-
-        if(responseCode / 100 != 2){ //We didn't get a 200 response code
-            throw new Exception("Logout failed with status code: " + responseCode);
-        }
-
-        //TODO: Send DELETE request to /session with authToken in headers
+        //Send DELETE request to /session with without a body included. Returns nothing.
+        sendRequest("DELETE", "/session", null, authToken, Void.class, "Logout");
     }
 
     public GameData createGame(String gameName, String authToken) throws Exception{
-        /*TODO:
+        /*
         //Send POST request to /game with gameName and authToken in headers
         //Return parsed GameData object (contains gameID, gameName, etc.)
         */
-        URL myUrl = new URI(serverUrl + "/game").toURL();
-        HttpURLConnection connection = (HttpURLConnection) myUrl.openConnection();
-        connection.setRequestMethod("POST");
-        connection.setDoOutput(true); //this shows that we intend to use this connection for output.
-        connection.setRequestProperty("Content-Type", "application/json");
-        connection.setRequestProperty("authorization", authToken);
-        String requestBody = String.format(
-                "{\"gameName\":\"%s\"}",
-                gameName
-        );
-
-        try(var outputSteam = connection.getOutputStream()){
-            byte[] input = requestBody.getBytes(StandardCharsets.UTF_8);
-            outputSteam.write(input, 0, input.length);
-        }
-
-        int responseCode = connection.getResponseCode();
-
-        if(responseCode / 100 != 2){ //We didn't get a 200 response code
-            throw new Exception("Create Game failed with status code: " + responseCode);
-        }
-
-        try(var bufferedReader = new BufferedReader(
-                new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))){
-            StringBuilder response = new StringBuilder();
-            String responseLine;
-            while((responseLine = bufferedReader.readLine()) != null){
-                response.append(responseLine.trim());
-            }
-            return new Gson().fromJson(response.toString(), GameData.class);
-        }
+        String body = String.format("{\"gameName\":\"%s\"}", gameName);
+        return sendRequest("POST", "/game", body, authToken, GameData.class, "Create Game");
     }
 
     public Collection<GameData> listGames(String authToken) throws Exception {
-        /*TODO:
+        /*
         //Send GET request to /game with authToken in headers
         //Return parsed array or collection of GameData objects
         */
-
-        URL myUrl = new URI(serverUrl + "/game").toURL();
-        HttpURLConnection connection = (HttpURLConnection) myUrl.openConnection();
-        connection.setRequestMethod("GET");
-        connection.setDoOutput(true); //this shows that we intend to use this connection for output.
-        connection.setRequestProperty("Content-Type", "application/json");
-        connection.setRequestProperty("authorization", authToken);
-
-        int responseCode = connection.getResponseCode();
-
-        if(responseCode / 100 != 2){ //We didn't get a 200 response code
-            throw new Exception("listGames failed with status code: " + responseCode);
-        }
-
-        try(var bufferedReader = new BufferedReader(
-                new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))){
-            StringBuilder response = new StringBuilder();
-            String responseLine;
-            while((responseLine = bufferedReader.readLine()) != null){
-                response.append(responseLine.trim());
-            }
-            GamesResponse result = new Gson().fromJson(response.toString(),GamesResponse.class);
+        GamesResponse result = sendRequest("GET", "/game",
+                null, authToken,
+                GamesResponse.class, "listGames");
+        if(result != null){
             return result.games();
+        } else{
+            return List.of();
         }
     }
 
     public void joinGame(String playerColor, int gameID, String authToken) throws Exception{
-        // TODO: Send PUT request to /game with playerColor ("WHITE", "BLACK", or null/OBSERVER), gameID, and authToken
-
-
-        URL myUrl = new URI(serverUrl + "/game").toURL();
-        HttpURLConnection connection = (HttpURLConnection) myUrl.openConnection();
-        connection.setRequestMethod("PUT");
-        connection.setDoOutput(true);
-        connection.setRequestProperty("Content-Type", "application/json");
-        connection.setRequestProperty("authorization", authToken);
-        String colorJson = "\"" + playerColor + "\"";
-
-        String requestBody = String.format(
-                "{\"playerColor\":%s,\"gameID\":%d}",
-                colorJson, gameID
+        // Send PUT request to /game with playerColor ("WHITE", "BLACK", or null/OBSERVER), gameID, and authToken
+        String body = String.format(
+                "{\"playerColor\":\"%s\",\"gameID\":%d}",
+                playerColor, gameID
         );
-
-        try(var outputSteam = connection.getOutputStream()){
-            byte[] input = requestBody.getBytes(StandardCharsets.UTF_8);
-            outputSteam.write(input, 0, input.length);
-        }
-
-        int responseCode = connection.getResponseCode();
-
-        if(responseCode / 100 != 2){ //We didn't get a 200 response code
-            throw new Exception("Join game failed with status code: " + responseCode);
-        }
+        sendRequest("PUT", "/game", body, authToken, Void.class, "Join game");
     }
 }

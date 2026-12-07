@@ -64,10 +64,10 @@ public class ServerFacadeTests {
 
     @Test
     public void clearBadServer() throws Exception{
-        facade = new ServerFacade(1234567890); //This is an EVIL facade.
+        ServerFacade badFacade = new ServerFacade(1234567890); //This is an EVIL facade.
         //Shouldn't be valid because ports should only be 4 digits total.
 
-        assertThrows(Exception.class, facade::clear);
+        assertThrows(Exception.class, badFacade::clear);
     }
 
     @Test

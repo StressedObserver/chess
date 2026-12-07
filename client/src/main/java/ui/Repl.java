@@ -1,16 +1,10 @@
 package ui;
 
-import com.google.gson.Gson;
 import model.AuthData;
 import model.GameData;
 import client.ServerFacade;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.net.*;
-import results.ListGamesResult;
 
 public class Repl {
     private final ServerFacade facade;
@@ -41,7 +35,7 @@ public class Repl {
             try{
                 processCommand(line); //I have implemented this function, but not all of the functions it calls.
             } catch (Exception e) {
-                System.out.println("Error: " + e.getMessage());
+                System.out.println("Error: " + formatErrorMessage(e));
             }
         }
         //This gets printed out if the client types in "quit"
@@ -85,7 +79,7 @@ public class Repl {
         }
     }
 
-    private void displayPreLoginHelp() throws Exception{
+    private void displayPreLoginHelp() {
         System.out.println("Available commands:");
         System.out.println(" register <username> <password> <email> - Create an account");
         System.out.println(" login <username> <password> - Log into your account");
@@ -106,7 +100,6 @@ public class Repl {
     }
 
     private void handleLogin(String[] tokens) throws Exception{
-        //Implement this
         if(tokens.length < 3){
             System.out.println("Usage: login <username> <password>");
             return;
@@ -118,13 +111,17 @@ public class Repl {
         System.out.println("Successfully logged in as " + currentUser);
     }
 
-    private void displayPostLoginHelp() throws Exception{
-        //Implement this
-        System.out.println("Available commands:");
-        System.out.println(" create <gameName> - Create a new chess game");
-        System.out.println(" list - List all of the active games");
-        System.out.println(" join <gameNumber> <WHITE|BLACK> - Join a game");
-        System.out.println(" logout - Log out of your account");
+    private void displayPostLoginHelp() {
+        try{
+            System.out.println("Available commands:");
+            System.out.println(" create <gameName> - Create a new chess game");
+            System.out.println(" list - List all of the active games");
+            System.out.println(" join <gameNumber> <WHITE|BLACK> - Join a game");
+            System.out.println(" logout - Log out of your account");
+        } catch (Exception e){
+            System.out.println("Error: " + formatErrorMessage(e));
+        }
+
     }
 
     private void handleLogout() throws Exception{
@@ -177,16 +174,15 @@ public class Repl {
     }
 
     private void handleJoinGame(String[] tokens) throws Exception{
-        //Implement this
         if(tokens.length < 3){
-            System.out.println("Usage: join <ID> <WHITE|BLACK>");
+            System.out.println("Usage: join <gameNumber> <WHITE|BLACK>");
             return;
         }
         int listIndex;
         try{
             listIndex = Integer.parseInt(tokens[1]);
         } catch (NumberFormatException e){
-            System.out.println("Game ID must be a valid number.");
+            System.out.println("Game number must be part of the list of current games.");
             return;
         }
         if(cachedGames.isEmpty() || listIndex < 1 || listIndex > cachedGames.size()){
@@ -195,8 +191,40 @@ public class Repl {
         }
         int actualGameID = cachedGames.get(listIndex - 1).gameID();
         String color = tokens[2].toUpperCase();
+        if(!color.equals("WHITE") && !color.equals("BLACK")){
+            System.out.println("Color must be WHITE or BLACK");
+            return;
+        }
         facade.joinGame(color, actualGameID, authToken);
         System.out.println("Successfully joined game " + listIndex + " as " + color);
     }
 
+    //For more human-friendly error code readings:
+    private String formatErrorMessage(Exception e){
+        String raw = e.getMessage();
+        if (raw == null || raw.isBlank()) {
+            return "Something went wrong. Please try again.";
+        }
+        String lower = raw.toLowerCase();
+        if (lower.contains("403") || lower.contains("already taken")) {
+            return "That color is already taken in this game.";
+        }
+        if (lower.contains("401") || lower.contains("unauthorized")) {
+            return "Invalid username, password, or session. Please check your login and try again.";
+        }
+        if (lower.contains("400") || lower.contains("bad request")) {
+            return "Invalid request. Please check your command and arguments.";
+        }
+        if (lower.contains("connection") || lower.contains("refused") || lower.contains("timed out")) {
+            return "Unable to reach the server. Please check that the server is running.";
+        }
+        //Stripping the raw status code of any code or JSON, if it managed to slip in.
+        String cleaned = raw.replaceAll("(?i)(status code:?\\s*\\d{3}|\\b[45]\\d{2}\\b)", "").trim();
+        cleaned = cleaned.replaceAll("\\{.*\\}", "").trim();
+        if(cleaned.isEmpty()){
+            return "Something went wrong. Please try again.";
+        } else{
+            return cleaned;
+        }
+    }
 }

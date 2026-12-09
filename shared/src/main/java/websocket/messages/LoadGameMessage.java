@@ -1,7 +1,35 @@
 package websocket.messages;
 
+import chess.ChessGame;
+
+import java.util.Objects;
+
 public class LoadGameMessage extends ServerMessage{
-    public LoadGameMessage(ServerMessageType type) {
-        super(type);
+    private final ChessGame game;
+
+
+    public LoadGameMessage(ChessGame game) {
+        super(ServerMessageType.LOAD_GAME);
+        this.game = game;
+    }
+
+    public ChessGame getGame() {
+        return game;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (!(o instanceof LoadGameMessage that)) {
+            return false;
+        }
+        if (!super.equals(o)) {
+            return false;
+        }
+        return Objects.equals(game, that.game);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), game);
     }
 }

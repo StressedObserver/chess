@@ -1,5 +1,6 @@
 package ui;
 
+import client.ClientMain;
 import model.AuthData;
 import model.GameData;
 import client.ServerFacade;
@@ -15,7 +16,7 @@ public class Repl {
 
     public Repl(int port) throws Exception {
         facade = new ServerFacade(port);
-        //facade.clear();
+        facade.clear();
     }
 
     void clearServerData() throws Exception{
@@ -29,9 +30,12 @@ public class Repl {
 
         Scanner scanner = new Scanner(System.in);
         String line = "";
-        while(scanner.hasNextLine() && !line.equalsIgnoreCase("quit")){ //May change to just .equals if this is too broad.
+        while(scanner.hasNextLine()) { //May change to just .equals if this is too broad.
             printPrompt(); //Created an implementation for this. Create unit tests for it later.
             line = scanner.nextLine();
+            if (line.equalsIgnoreCase("quit")) {
+                break;
+            }
             try{
                 processCommand(line); //I have implemented this function, but not all of the functions it calls.
             } catch (Exception e) {
@@ -48,6 +52,7 @@ public class Repl {
         } else{
             System.out.print("\n[Logged Out] >>> ");
         }
+        System.out.flush();
     }
 
     private void processCommand(String line) throws Exception{
@@ -64,8 +69,10 @@ public class Repl {
                 case "help" -> displayPreLoginHelp();
                 case "register"-> handleRegister(tokens);
                 case "login"-> handleLogin(tokens);
+                case "quit" -> {
+                    return;
+                }
                 default -> System.out.println("Unknown command. Type 'help'.");
-                //Not handling "quit" because thing above should handle it.
             }
         } else{
             switch(cmd) {
@@ -74,10 +81,137 @@ public class Repl {
                 case "create" -> handleCreateGame(tokens);
                 case "list" -> handleListGames();
                 case "join" -> handleJoinGame(tokens);
+                case "observe" -> handleObserverGame(tokens);
+                case "quit" -> {
+                    return;
+                }
                 default -> System.out.println("Unknown command. Type 'help'.");
             }
         }
     }
+
+    private void handleObserverGame(String[] tokens) throws Exception {
+        if(tokens.length < 2){
+            System.out.println("Usage: observe <gameNumber>");
+            return;
+        }
+
+        int listIndex;
+        try{
+            listIndex = Integer.parseInt(tokens[1]);
+        }catch (NumberFormatException e){
+            System.out.println("Game number must be a valid number.");
+            return;
+        }
+        if (cachedGames.isEmpty() || listIndex < 1 || listIndex > cachedGames.size()) {
+            System.out.println("Invalid game number. Run 'list' to see the available games.");
+            return;
+        }
+
+        GameData selectedGame = cachedGames.get(listIndex - 1);
+        //int actualGameID = selectedGame.gameID();
+        //facade.joinGame(null, actualGameID, authToken);
+
+        System.out.println("Observing game " + listIndex + " ('" + selectedGame.gameName() +
+                "') from WHITE's perspective ");
+        drawChessBoard(selectedGame, "WHITE");
+    }
+
+    private void drawChessBoard(GameData selectedGame, String perspective) {
+            boolean isBlackPerspective = "BLACK".equalsIgnoreCase(perspective);
+            String[] files = isBlackPerspective
+                    ? new String[]{"h", "g", "f", "e", "d", "c", "b", "a"}
+                    : new String[]{"a", "b", "c", "d", "e", "f", "g", "h"};
+
+            System.out.println();
+            printColumnHeaders(files);
+
+            if (isBlackPerspective) {
+                for (int row = 1; row <= 8; row++) {
+                    printBoardRow(selectedGame, row, files, true);
+                }
+            } else {
+                for (int row = 8; row >= 1; row--) {
+                    printBoardRow(selectedGame, row, files, false);
+                }
+            }
+
+            printColumnHeaders(files);
+            System.out.print(EscapeSequences.RESET_TEXT_COLOR + EscapeSequences.RESET_BG_COLOR);
+            System.out.println();
+    }
+
+    private void printBoardRow(GameData selectedGame, int row, String[] files, boolean isBlackPerspective) {
+        System.out.print(EscapeSequences.SET_BG_COLOR_DARK_GREY + EscapeSequences.SET_TEXT_COLOR_WHITE);
+        System.out.print(" " + row + " ");
+
+        for (int i = 0; i < 8; i++) {
+            int col = isBlackPerspective ? (8 - i) : (i + 1);
+            boolean lightSquare = (row + col) % 2 != 0;
+            String bgColor = lightSquare ? EscapeSequences.SET_BG_COLOR_WHITE : EscapeSequences.SET_BG_COLOR_BLACK;
+            String pieceGlyph = getPieceGlyph(selectedGame, row, col);
+
+            System.out.print(bgColor + pieceGlyph);
+        }
+
+        System.out.print(EscapeSequences.SET_BG_COLOR_DARK_GREY + EscapeSequences.SET_TEXT_COLOR_WHITE);
+        System.out.print(" " + row + " ");
+        System.out.println(EscapeSequences.RESET_TEXT_COLOR + EscapeSequences.RESET_BG_COLOR);
+    }
+
+    private String getPieceGlyph(GameData selectedGame, int row, int col) {
+        if (selectedGame != null && selectedGame.game() != null && selectedGame.game().getBoard() != null) {
+            var piece = selectedGame.game().getBoard().getPiece(new chess.ChessPosition(row, col));
+            if (piece == null) {
+                return EscapeSequences.EMPTY;
+            }
+            String fg = (piece.getTeamColor() == chess.ChessGame.TeamColor.WHITE)
+                    ? EscapeSequences.SET_TEXT_COLOR_RED
+                    : EscapeSequences.SET_TEXT_COLOR_BLUE;
+            String protoChess = piece.printChessPiece();
+            String glyph = ClientMain.chessPieceToUnicode(protoChess);
+            return fg + glyph;
+        }
+        //failback: creating the default starting position in case the GameData somehow doesn't have a default board
+        switch(row){
+            case(8)-> {
+                String[] backRank = {
+                        EscapeSequences.BLACK_ROOK, EscapeSequences.BLACK_KNIGHT,
+                        EscapeSequences.BLACK_BISHOP, EscapeSequences.BLACK_QUEEN,
+                        EscapeSequences.BLACK_KING, EscapeSequences.BLACK_BISHOP,
+                        EscapeSequences.BLACK_KNIGHT, EscapeSequences.BLACK_ROOK
+                };
+                return EscapeSequences.SET_TEXT_COLOR_BLUE + backRank[col - 1];
+            }
+            case (7) -> {
+                return EscapeSequences.SET_TEXT_COLOR_BLUE + EscapeSequences.BLACK_PAWN;
+            }
+            case (2) -> {
+                return EscapeSequences.SET_TEXT_COLOR_RED + EscapeSequences.WHITE_PAWN;
+            }
+            case(1)-> {
+                String[] backRank = {
+                        EscapeSequences.WHITE_ROOK, EscapeSequences.WHITE_KNIGHT,
+                        EscapeSequences.WHITE_BISHOP, EscapeSequences.WHITE_QUEEN,
+                        EscapeSequences.WHITE_KING, EscapeSequences.WHITE_BISHOP,
+                        EscapeSequences.WHITE_KNIGHT, EscapeSequences.WHITE_ROOK
+                };
+                return EscapeSequences.SET_TEXT_COLOR_RED + backRank[col - 1];
+            }
+        }
+        return EscapeSequences.EMPTY;
+    }
+
+    private void printColumnHeaders(String[] files) {
+        System.out.print(EscapeSequences.SET_BG_COLOR_DARK_GREY + EscapeSequences.SET_TEXT_COLOR_WHITE);
+        System.out.print("   ");
+        for (String file : files) {
+            System.out.print(" " + file + " \u2002");
+        }
+        System.out.print("   ");
+        System.out.println(EscapeSequences.RESET_TEXT_COLOR + EscapeSequences.RESET_BG_COLOR);
+    }
+
 
     private void displayPreLoginHelp() {
         System.out.println("Available commands:");
@@ -87,7 +221,6 @@ public class Repl {
     }
 
     private void handleRegister(String[] tokens) throws Exception{
-        //Implement this
         if(tokens.length < 4){
             System.out.println("Usage: register <username> <password> <email>");
             return;
@@ -117,6 +250,7 @@ public class Repl {
             System.out.println(" create <gameName> - Create a new chess game");
             System.out.println(" list - List all of the active games");
             System.out.println(" join <gameNumber> <WHITE|BLACK> - Join a game");
+            System.out.println(" observe <gameNumber> - Watch a game as an observer");
             System.out.println(" logout - Log out of your account");
         } catch (Exception e){
             System.out.println("Error: " + formatErrorMessage(e));
@@ -197,6 +331,7 @@ public class Repl {
         }
         facade.joinGame(color, actualGameID, authToken);
         System.out.println("Successfully joined game " + listIndex + " as " + color);
+        drawChessBoard(cachedGames.get(listIndex - 1), color);
     }
 
     //For more human-friendly error code readings:

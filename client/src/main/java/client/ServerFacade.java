@@ -120,10 +120,8 @@ public class ServerFacade {
 
     public void joinGame(String playerColor, int gameID, String authToken) throws Exception{
         // Send PUT request to /game with playerColor ("WHITE", "BLACK", or null/OBSERVER), gameID, and authToken
-        String body = String.format(
-                "{\"playerColor\":\"%s\",\"gameID\":%d}",
-                playerColor, gameID
-        );
+        record JoinGameRequest(String playerColor, int gameID) {}
+        String body = new Gson().toJson(new JoinGameRequest(playerColor, gameID));
         sendRequest("PUT", "/game", body, authToken, Void.class, "Join game");
     }
 }

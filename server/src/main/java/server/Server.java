@@ -10,6 +10,7 @@ import io.javalin.*;
 import service.ClearService;
 import service.GameService;
 import service.UserService;
+import websocket.WebSocketHandler;
 
 public class Server {
 
@@ -50,8 +51,18 @@ public class Server {
             javalin.put("/game", gameHandler::joinGame);
             javalin.delete("/db", clearHandler::clear);
 
+            //New stuff for Phase 6 (the websockets)
+            WebSocketHandler webSocketHandler = new WebSocketHandler(dataAccess);
+            javalin.ws("/ws", ws ->{
+                ws.onConnect(webSocketHandler::onConnect);
+                ws.onMessage(webSocketHandler::onMessage);
+                ws.onClose(webSocketHandler::onClose);
+                ws.onError(webSocketHandler::onError);
+            });
+
             //Now starting the server:
             javalin.start(desiredPort);
+
         } catch (Exception e){
             System.out.printf("Unable to start server: %s%n", e.getMessage());
             return -1;
